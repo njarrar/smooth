@@ -1,0 +1,36 @@
+name: windows-check
+on:
+  push:
+    branches: [windows-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -Dwarnings
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked --keep-going
+      - run: cargo test --workspace --locked
+  live:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell
+      - run: pip install pillow
+      - run: python live.py
+        env:
+          PYTHONIOENCODING: utf-8
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live
+          path: live
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smooth-test-build
+          path: target/fast/smooth.exe
