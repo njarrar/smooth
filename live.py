@@ -1,6 +1,7 @@
 import ctypes, json, os, subprocess, time
 from ctypes import wintypes as W
 from PIL import ImageGrab
+import uiautomation as A
 os.makedirs('live/home', exist_ok=True)
 subprocess.run(['powershell', '-c', 'Set-DisplayResolution -Width 1920 -Height 1080 -Force'])
 u = ctypes.windll.user32
@@ -32,15 +33,29 @@ def search(text, name):
     key(0x5B); time.sleep(1)
     for c in text: key(ch=c)
     shot(name)
+def names():
+    out = []
+    def go(c, d):
+        for k in c.GetChildren():
+            out.append(k.Name)
+            if d < 6: go(k, d + 1)
+    for w in A.GetRootControl().GetChildren():
+        if w.ProcessId == p.pid: go(w, 0)
+    return out
+def shows(what, text):
+    n = names()
+    ok = any(text in x for x in n)
+    check(what, ok)
+    if not ok: print(n, flush=True)
 def load(name):
     p = os.path.join(home, name)
     return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else None
 p = subprocess.Popen([exe], env=env, stderr=open('live/err.txt', 'w'))
 time.sleep(10)
 shot('1-bar')
-search('100+10%', '2-percent'); key(0x1B); key(0x1B)
-search('timer 1:00:30', '3-timer'); key(0x0D); time.sleep(1); shot('4-timer-runs')
-check('timer of an hour and 30 seconds', (load('timer.json') or {}).get('total') == 3630)
+search('100+10%', '2-percent'); shows('100+10% is 110', '110'); key(0x1B); key(0x1B)
+search('timer 1:00:30', '3-timer'); shows('timer of an hour and 30 seconds', '1h 30s'); key(0x0D); time.sleep(1); shot('4-timer-runs')
+shows('the bar is all there', 'Search')
 subprocess.run(['powershell', '-c', 'Set-Clipboard "Kept across a restart"']); time.sleep(4)
 s = load('stash.json')
 check('the clipboard list was written while running', s is not None and 'Kept across' in json.dumps(s))
