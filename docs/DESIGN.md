@@ -109,7 +109,8 @@ Four things learned the hard way:
 - the dispatcher queue controller must live as long as its thread;
 - do not touch the compositor in a tick that changes nothing, because every touch makes it draw a frame.
 
-Slow work (files, network, icons, sound, media) lives on other threads and answers with messages.
+Slow work (files, network, icons, sound, media) lives on other threads and answers with messages. What the user keeps is written by
+one thread, in order (`Writer` in `core/store.rs`), and the program waits for it only at its end.
 
 ## Keys
 
@@ -187,7 +188,8 @@ reaches it), whether the pointer called it back, whether something of it is open
 - The space between an island and the edge belongs to the island. The pointer that called the bar is right there, so it already points at something,
   and the edge is easy to hit.
 - To notice windows that come close, Smooth listens to the end of every move, and to changes of place only from the thread of the window in
-  front: listened to globally, they are reported for everything that moves, the pointer included. A look every two seconds catches the rest.
+  front: listened to globally, they are reported for everything that moves, the pointer included. A look every two seconds catches the rest,
+  or every 30 seconds while the screen is off or locked.
 
 ## Moving windows
 

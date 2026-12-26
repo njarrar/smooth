@@ -93,7 +93,7 @@ struct TrayMenu {
 }
 
 /// How often painting is tried again after it failed, with twice the time in between each time: a minute in all. After
-/// that the next change is the next try.
+/// that it waits for something that has everything painted.
 const PAINT_AGAIN: u32 = 8;
 /// After this many failures the taskbar comes back while we keep trying.
 const GIVE_BACK: u32 = 3;
@@ -462,6 +462,7 @@ impl App {
 
     fn refresh(&mut self, dirty: u32) {
         let mut failed = false;
+        let mut whole = dirty == topic::ALL;
         for s in &mut self.screens {
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty).is_err();
         }
@@ -471,13 +472,16 @@ impl App {
                 s.recover_thumbs();
             }
             self.restyle();
-            failed = false;
+            (failed, whole) = (false, true);
             for s in &mut self.screens {
                 failed |= s.refresh(&self.st, self.motion, &self.shown, topic::ALL).is_err();
             }
         }
         if !failed {
-            self.unpainted = 0;
+            // Others may have been painted while the one that failed was not asked.
+            if whole {
+                self.unpainted = 0;
+            }
         } else if self.unpainted < PAINT_AGAIN {
             // What has changed is forgotten by now, and a page may be half done, so everything starts over.
             self.after(Tick::Restyle, 250 << self.unpainted);
@@ -810,7 +814,9 @@ impl App {
                 self.to.notes(notify::Cmd::Seen(on));
                 if on {
                     self.after(Tick::Look, 0);
-                    self.after(Tick::Agents, 0);
+                    if self.st.cfg.alerts.agents != Agents::Off {
+                        self.after(Tick::Agents, 0);
+                    }
                 }
             }
             Ev::Power => {
