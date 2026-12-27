@@ -1,0 +1,63 @@
+name: render
+on:
+  push:
+    branches: [render-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -Dwarnings
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked --keep-going
+      - run: cargo test --workspace --locked
+  render:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        side: [new]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: matrix.side == 'old'
+        run: git checkout 375c3fc
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell
+      - shell: pwsh
+        run: |
+          mkdir out | Out-Null
+          $views = 'bar home month notes start search code clips clips-pictures clips-search clips-empty shot switcher windows quick wifi bluetooth mixer sound power weather menu menu-start menu-language menu-uninstall tip update updating updated stuck media-preview tray-quick tray-pins tray-bar welcome0 welcome1 welcome2 settings-general settings-look settings-bar settings-home settings-search settings-alerts settings-keys settings-ai settings-feeds settings-privacy settings-about widget-memory widget-cpu widget-disk widget-network widget-ai widget-github widget-screentime widget-wallpaper about newer media-paused carried pill-music pill-toast pill-agent pill-agents pill-code pill-volume pill-timer pill-next pill-shot'.Split(' ')
+          $runs = if ('${{ matrix.side }}' -eq 'new') { @('ar',''), @('ar','light'), @('en','') } else { ,@('en','') }
+          foreach ($r in $runs) {
+            foreach ($v in $views) {
+              $a = @('--render', $v, "out\$($r[0])$($r[1])-$v.png", $r[0]) + @($r[1] | ? { $_ })
+              $p = Start-Process target\fast\smooth.exe -ArgumentList $a -Wait -PassThru -NoNewWindow -RedirectStandardError err.txt
+              $e = Get-Content err.txt -Raw
+              if ($e -or $p.ExitCode) { "$($r[0]) $($r[1]) $v [$($p.ExitCode)]: $e" | Tee-Object -Append out\log.txt }
+            }
+          }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pics-${{ matrix.side }}
+          path: out
+  live:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell
+      - run: pip install pillow uiautomation
+      - run: python live.py
+        env:
+          PYTHONIOENCODING: utf-8
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live
+          path: live
